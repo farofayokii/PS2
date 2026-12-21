@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "Game": {
+      "title": "Game",
+      "description": "Physical PlayStation 2 game listing displayed in the 3D catalog.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Unique uppercase product SKU code (e.g. PS2-001)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the PlayStation 2 game."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "URL-safe lowercase identifier for the game."
+        },
+        "price": {
+          "type": "number",
+          "description": "Sale price in BRL (0 to 100000)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "acao",
+            "aventura",
+            "corrida",
+            "esportes",
+            "luta",
+            "terror",
+            "rpg",
+            "tiro",
+            "outros"
+          ],
+          "description": "Game genre category."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Short editorial summary and physical condition notes."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available physical units in stock (0 to 9999)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "disponivel",
+            "indisponivel"
+          ],
+          "description": "Manual availability status controlled by the administrator."
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "PlayStation 2"
+          ],
+          "description": "Hardware platform, always PlayStation 2."
+        },
+        "releaseYear": {
+          "type": "integer",
+          "description": "Optional original release year (1999 to 2030)."
+        },
+        "isNewRelease": {
+          "type": "boolean",
+          "description": "Marks item to be highlighted in the Releases section."
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Identifies removable demonstration catalog records."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "Full unfolded DVD wraparound cover image URL (back, spine, front)."
+        },
+        "discImageUrl": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Optional custom optical disc artwork image URL."
+        },
+        "spineStartRatio": {
+          "type": "number",
+          "description": "Normalized horizontal start (0.30 to 0.55) of the spine inside the wraparound cover."
+        },
+        "spineEndRatio": {
+          "type": "number",
+          "description": "Normalized horizontal end (0.45 to 0.70) of the spine inside the wraparound cover."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who created this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "name",
+        "slug",
+        "price",
+        "category",
+        "description",
+        "stock",
+        "status",
+        "platform",
+        "isNewRelease",
+        "isDemo",
+        "coverImageUrl",
+        "spineStartRatio",
+        "spineEndRatio",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicitly authorized store administrator entry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "createdAt"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Global storefront configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "hideLocalDemos": {
+          "type": "boolean",
+          "description": "When true, hides built-in removable demonstration games on empty catalog."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hideLocalDemos",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Optimized cover or disc artwork uploaded by an administrator and stored separately from catalog documents.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["cover", "disc"]
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 850000
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kind", "contentType", "dataUrl", "width", "height", "createdBy", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order intent registered when clicking any WhatsApp order button.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 20,
+          "pattern": "^PED-[0-9]{8}-[A-Z0-9]{4,6}$",
+          "description": "Human-friendly unique order number shared on WhatsApp."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "novo",
+            "em_atendimento",
+            "concluido",
+            "cancelado"
+          ],
+          "description": "Order workflow status managed by administrators."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "carrinho",
+            "produto"
+          ],
+          "description": "Which WhatsApp order button generated the order."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1 to 50) of ordered game snapshots including product codes."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Readable plain-text summary of items, codes, quantities, and unit prices."
+        },
+        "totalUnits": {
+          "type": "integer",
+          "description": "Total physical game units in this order (1 to 500)."
+        },
+        "regularSubtotal": {
+          "type": "number",
+          "description": "Subtotal before progressive combo discount (0 to 1000000)."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Progressive combo discount amount in BRL (0 to 1000000)."
+        },
+        "finalTotal": {
+          "type": "number",
+          "description": "Final order total in BRL after combo discounts."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status change."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "status",
+        "source",
+        "items",
+        "itemsSummary",
+        "totalUnits",
+        "regularSubtotal",
+        "discount",
+        "finalTotal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionProbe": {
+      "title": "ConnectionProbe",
+      "description": "Read-only startup connection probe document.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": {
+        "$ref": "#/entities/Game"
+      },
+      "description": "Publicly readable catalog of physical PlayStation 2 games; write access restricted strictly to verified administrators."
+    },
+    "/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "Public create-only WhatsApp order registrations; read, update, and delete strictly restricted to verified administrators."
+    },
+    "/media_assets/{mediaId}": {
+      "schema": {
+        "$ref": "#/entities/MediaAsset"
+      },
+      "description": "Immutable optimized cover and disc images uploaded by admins; publicly gettable by ID, no listing."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Administrator allowlist keyed by Auth UID; readable only by owner or verified admin."
+    },
+    "/store_settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/StoreSettings"
+      },
+      "description": "Publicly readable store display settings; writable strictly by verified administrators."
+    },
+    "/test/{docId}": {
+      "schema": {
+        "$ref": "#/entities/ConnectionProbe"
+      },
+      "description": "Health check document read once on boot by testConnection()."
+    }
+  }
+}

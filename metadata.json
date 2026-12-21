@@ -1,0 +1,6 @@
+{
+  "name": "Acervo PS2",
+  "description": "Loja especializada em jogos físicos de PlayStation 2 com catálogo interativo, visualização em 3D, painel administrativo e pedido pelo WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

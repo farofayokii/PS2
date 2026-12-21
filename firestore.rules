@@ -1,0 +1,372 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Hardened Global Helpers
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'kakashigabriel2013@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isAllowedImageUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 2048
+        && (
+          url.matches('^https://.*')
+          || url.matches('^http://localhost[:/].*')
+          || url.matches('^/src/assets/images/.*')
+          || url.matches('^media://[a-zA-Z0-9_\\-]+$')
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidGame(data) {
+      return data.keys().hasAll([
+          'name',
+          'slug',
+          'price',
+          'category',
+          'description',
+          'stock',
+          'status',
+          'platform',
+          'isNewRelease',
+          'isDemo',
+          'coverImageUrl',
+          'spineStartRatio',
+          'spineEndRatio',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'name',
+          'slug',
+          'price',
+          'category',
+          'description',
+          'stock',
+          'status',
+          'platform',
+          'releaseYear',
+          'isNewRelease',
+          'isDemo',
+          'coverImageUrl',
+          'discImageUrl',
+          'spineStartRatio',
+          'spineEndRatio',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && (!('code' in data) || (data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9\\-]+$')))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$')
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 100000
+        && data.category is string && data.category in ['acao', 'aventura', 'corrida', 'esportes', 'luta', 'terror', 'rpg', 'tiro', 'outros']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1200
+        && data.stock is int && data.stock >= 0 && data.stock <= 9999
+        && data.status is string && data.status in ['disponivel', 'indisponivel']
+        && data.platform is string && data.platform == 'PlayStation 2'
+        && (!('releaseYear' in data) || (data.releaseYear is int && data.releaseYear >= 1999 && data.releaseYear <= 2030))
+        && data.isNewRelease is bool
+        && data.isDemo is bool
+        && isAllowedImageUrl(data.coverImageUrl)
+        && (!('discImageUrl' in data) || data.discImageUrl == '' || isAllowedImageUrl(data.discImageUrl))
+        && (data.spineStartRatio is int || data.spineStartRatio is float) && data.spineStartRatio >= 0.30 && data.spineStartRatio <= 0.55
+        && (data.spineEndRatio is int || data.spineEndRatio is float) && data.spineEndRatio >= 0.45 && data.spineEndRatio <= 0.70
+        && data.spineStartRatio < data.spineEndRatio
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['gameId', 'code', 'name', 'price', 'quantity', 'subtotal'])
+        && item.keys().hasOnly(['gameId', 'code', 'name', 'price', 'quantity', 'subtotal'])
+        && item.gameId is string && item.gameId.size() >= 1 && item.gameId.size() <= 128
+        && item.code is string && item.code.size() >= 2 && item.code.size() <= 24 && item.code.matches('^[A-Z0-9\\-]+$')
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 120
+        && (item.price is int || item.price is float) && item.price >= 0 && item.price <= 100000
+        && item.quantity is int && item.quantity >= 1 && item.quantity <= 999
+        && (item.subtotal is int || item.subtotal is float) && item.subtotal >= 0 && item.subtotal <= 1000000;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber',
+          'status',
+          'source',
+          'items',
+          'itemsSummary',
+          'totalUnits',
+          'regularSubtotal',
+          'discount',
+          'finalTotal',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber',
+          'status',
+          'source',
+          'items',
+          'itemsSummary',
+          'totalUnits',
+          'regularSubtotal',
+          'discount',
+          'finalTotal',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 14 && data.orderNumber.size() <= 20 && data.orderNumber.matches('^PED-[0-9]{8}-[A-Z0-9]{4,6}$')
+        && data.status is string && data.status in ['novo', 'em_atendimento', 'concluido', 'cancelado']
+        && data.source is string && data.source in ['carrinho', 'produto']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && isValidOrderItem(data.items[0])
+        && data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 2000
+        && data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 500
+        && (data.regularSubtotal is int || data.regularSubtotal is float) && data.regularSubtotal >= 0 && data.regularSubtotal <= 1000000
+        && (data.discount is int || data.discount is float) && data.discount >= 0 && data.discount <= 1000000
+        && (data.finalTotal is int || data.finalTotal is float) && data.finalTotal >= 0 && data.finalTotal <= 1000000 && data.finalTotal <= data.regularSubtotal
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['hideLocalDemos', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['hideLocalDemos', 'updatedBy', 'updatedAt'])
+        && data.hideLocalDemos is bool
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 && data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role is string && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['kind', 'contentType', 'dataUrl', 'width', 'height', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['kind', 'contentType', 'dataUrl', 'width', 'height', 'createdBy', 'createdAt'])
+        && data.kind is string && data.kind in ['cover', 'disc']
+        && data.contentType is string && data.contentType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.dataUrl is string && data.dataUrl.size() >= 24 && data.dataUrl.size() <= 850000
+        && data.dataUrl.matches('^data:image/(webp|jpeg|png);base64,.*')
+        && data.width is int && data.width >= 16 && data.width <= 4096
+        && data.height is int && data.height >= 16 && data.height <= 4096
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /games/{gameId}
+    // Publicly readable catalog; strictly admin-managed writes.
+    // ------------------------------------------------------------------
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if resource.data.platform == 'PlayStation 2';
+
+      allow create: if isSignedIn()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidGame(incoming())
+        && isSignedIn()
+        && isValidId(gameId)
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code',
+          'name',
+          'slug',
+          'price',
+          'category',
+          'description',
+          'stock',
+          'status',
+          'releaseYear',
+          'isNewRelease',
+          'isDemo',
+          'coverImageUrl',
+          'discImageUrl',
+          'spineStartRatio',
+          'spineEndRatio',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(gameId)
+        && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /orders/{orderId}
+    // Public create-only WhatsApp order registrations; strictly admin read/manage.
+    // ------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && isAdmin();
+      allow list: if isAdmin() && resource.data.status in ['novo', 'em_atendimento', 'concluido', 'cancelado'];
+
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'novo'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidOrder(incoming())
+        && isSignedIn()
+        && isValidId(orderId)
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().source == existing().source
+        && incoming().items == existing().items
+        && incoming().itemsSummary == existing().itemsSummary
+        && incoming().totalUnits == existing().totalUnits
+        && incoming().regularSubtotal == existing().regularSubtotal
+        && incoming().discount == existing().discount
+        && incoming().finalTotal == existing().finalTotal
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(orderId)
+        && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /store_settings/{settingId}
+    // ------------------------------------------------------------------
+    match /store_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'catalog';
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'catalog'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isValidStoreSettings(incoming())
+        && isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'catalog'
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hideLocalDemos',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /admins/{adminUid}
+    // Strictly private PII isolation.
+    // ------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin() && resource.data.role == 'admin';
+
+      allow create: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if isValidAdminUser(incoming())
+        && isSignedIn()
+        && isValidId(adminUid)
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role'])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(adminUid)
+        && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /media_assets/{mediaId}
+    // Immutable admin-uploaded optimized images; public get by ID only.
+    // ------------------------------------------------------------------
+    match /media_assets/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(mediaId)
+        && isValidMediaAsset(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(mediaId)
+        && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Collection: /test/{docId}
+    // Startup connection probe only.
+    // ------------------------------------------------------------------
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}
