@@ -12,7 +12,13 @@ import {
 import { getFrontCoverStyle } from '../lib/coverSlicer';
 import { useResolvedImageUrl } from '../lib/mediaStore';
 import { generateOrderDraft, registerOrder } from '../lib/orderService';
-import { calculateCartPricing } from '../lib/pricing';
+import {
+  BUNDLE_3_PRICE,
+  BUNDLE_3_QTY,
+  BUNDLE_6_PRICE,
+  BUNDLE_6_QTY,
+  calculateCartPricing,
+} from '../lib/pricing';
 import { buildWhatsAppOrderUrl } from '../lib/whatsapp';
 import {
   deriveFallbackProductCode,
@@ -128,6 +134,45 @@ export function CartDrawer({
 
   const pricing = calculateCartPricing(items);
   const totalUnits = pricing.totalUnits;
+
+  const progress = useMemo(() => {
+    const remainder = totalUnits % BUNDLE_6_QTY;
+    const fullSixPacks = Math.floor(totalUnits / BUNDLE_6_QTY);
+    const cycleUnits = totalUnits === 0 ? 0 : remainder === 0 ? BUNDLE_6_QTY : remainder;
+    const percent = Math.min(100, Math.round((cycleUnits / BUNDLE_6_QTY) * 100));
+    const tier3Reached = cycleUnits >= BUNDLE_3_QTY;
+    const tier6Reached = cycleUnits >= BUNDLE_6_QTY;
+
+    let label = `Adicione ${BUNDLE_3_QTY} jogos por R$ ${BUNDLE_3_PRICE},00 ou ${BUNDLE_6_QTY} por R$ ${BUNDLE_6_PRICE},00`;
+    if (totalUnits > 0 && tier6Reached) {
+      label =
+        fullSixPacks > 1
+          ? `Combo máximo ativo (${fullSixPacks}x 6 jogos por R$ ${BUNDLE_6_PRICE},00 cada)`
+          : `Desconto máximo atingido! ${BUNDLE_6_QTY} jogos por R$ ${BUNDLE_6_PRICE},00`;
+    } else if (totalUnits > 0 && !tier3Reached) {
+      const missing = BUNDLE_3_QTY - cycleUnits;
+      label =
+        missing === 1
+          ? `Falta 1 jogo para levar ${BUNDLE_3_QTY} por R$ ${BUNDLE_3_PRICE},00`
+          : `Faltam ${missing} jogos para levar ${BUNDLE_3_QTY} por R$ ${BUNDLE_3_PRICE},00`;
+    } else if (totalUnits > 0 && tier3Reached) {
+      const missing = BUNDLE_6_QTY - cycleUnits;
+      label =
+        missing === 1
+          ? `Combo 3 ativo! Falta 1 jogo para ${BUNDLE_6_QTY} por R$ ${BUNDLE_6_PRICE},00`
+          : `Combo 3 ativo! Faltam ${missing} jogos para ${BUNDLE_6_QTY} por R$ ${BUNDLE_6_PRICE},00`;
+    }
+
+    return {
+      cycleUnits,
+      fullSixPacks,
+      percent,
+      tier3Reached,
+      tier6Reached,
+      label,
+    };
+  }, [totalUnits]);
+
   const whatsappUrl =
     items.length > 0 && orderDraft
       ? buildWhatsAppOrderUrl(items, orderDraft.orderNumber)
@@ -187,6 +232,94 @@ export function CartDrawer({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Progressive Discount Bar */}
+        <div className="px-6 py-3.5 border-b border-[#232A3B] bg-[#0D121D]">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <p
+              className={`text-xs font-semibold leading-snug transition-colors duration-300 ${
+                progress.tier3Reached ? 'text-[#86EFAC]' : 'text-[#FCA5A5]'
+              }`}
+            >
+              {progress.label}
+            </p>
+            <span
+              className={`font-mono tabular-nums text-[11px] font-bold px-2 py-0.5 rounded shrink-0 transition-colors duration-300 ${
+                progress.tier3Reached
+                  ? 'bg-[#14532D]/70 text-[#86EFAC] border border-[#22C55E]/50'
+                  : 'bg-[#7F1D1D]/55 text-[#FCA5A5] border border-[#EF4444]/50'
+              }`}
+            >
+              {progress.cycleUnits}/{BUNDLE_6_QTY}
+            </span>
+          </div>
+
+          <div className="relative pt-1 pb-1">
+            <div
+              role="progressbar"
+              aria-label="Progresso de desconto do combo"
+              aria-valuenow={progress.cycleUnits}
+              aria-valuemin={0}
+              aria-valuemax={BUNDLE_6_QTY}
+              className={`h-3 w-full rounded-full bg-[#161D2C] border overflow-hidden transition-colors duration-300 ${
+                progress.tier3Reached ? 'border-[#22C55E]/50' : 'border-[#EF4444]/45'
+              }`}
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  progress.tier6Reached
+                    ? 'bg-gradient-to-r from-[#15803D] via-[#22C55E] to-[#86EFAC] shadow-[0_0_14px_rgba(34,197,94,0.6)]'
+                    : progress.tier3Reached
+                      ? 'bg-gradient-to-r from-[#16A34A] via-[#22C55E] to-[#4ADE80] shadow-[0_0_10px_rgba(34,197,94,0.45)]'
+                      : 'bg-gradient-to-r from-[#B91C1C] via-[#EF4444] to-[#F87171] shadow-[0_0_10px_rgba(239,68,68,0.45)]'
+                }`}
+                style={{ width: `${progress.percent}%` }}
+              />
+            </div>
+
+            {/* Milestone dot at 3 games (50%) */}
+            <div
+              aria-hidden="true"
+              className={`absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
+                progress.tier3Reached
+                  ? 'bg-[#22C55E] border-[#DCFCE7] text-[#052E16]'
+                  : 'bg-[#0A0E17] border-[#EF4444] text-transparent'
+              }`}
+            >
+              <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+            </div>
+
+            {/* Milestone dot at 6 games (100%) */}
+            <div
+              aria-hidden="true"
+              className={`absolute top-1/2 -translate-y-1/2 right-0 w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
+                progress.tier6Reached
+                  ? 'bg-[#22C55E] border-[#DCFCE7] text-[#052E16]'
+                  : 'bg-[#0A0E17] border-[#EF4444] text-transparent'
+              }`}
+            >
+              <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] mt-1.5 font-mono tabular-nums">
+            <span className="text-[#98A2B8]">0</span>
+            <span
+              className={`transition-colors duration-300 ${
+                progress.tier3Reached ? 'text-[#4ADE80] font-bold' : 'text-[#FCA5A5]'
+              }`}
+            >
+              3 jogos · R$ {BUNDLE_3_PRICE}
+            </span>
+            <span
+              className={`transition-colors duration-300 ${
+                progress.tier6Reached ? 'text-[#4ADE80] font-bold' : 'text-[#FCA5A5]'
+              }`}
+            >
+              6 jogos · R$ {BUNDLE_6_PRICE}
+            </span>
+          </div>
         </div>
 
         {/* Items List + Random Game Suggestion */}
@@ -326,12 +459,6 @@ export function CartDrawer({
         {/* Footer Checkout via WhatsApp */}
         {items.length > 0 && (
           <div className="p-6 border-t border-[#232A3B] bg-[#0D121D] space-y-4">
-            {pricing.nextPromoMessage && (
-              <p className="text-xs text-[#C0C8D8] bg-[#101624] border border-[#233861] rounded-lg px-3.5 py-2.5 text-center">
-                {pricing.nextPromoMessage}
-              </p>
-            )}
-
             {lastOrderNumber && (
               <div className="flex items-center justify-center gap-2 text-xs text-[#DCE8FF] bg-[#003791]/30 border border-[#2E7CF6]/45 rounded-lg px-3.5 py-2">
                 <Check className="w-3.5 h-3.5 text-[#2E7CF6] shrink-0" />
