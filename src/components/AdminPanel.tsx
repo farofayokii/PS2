@@ -91,7 +91,7 @@ export function AdminPanel({
 }: AdminPanelProps) {
   // Server-side credential gate state
   const [gateStatusLoading, setGateStatusLoading] = useState(true);
-  const [gateConfigured, setGateConfigured] = useState<boolean>(true);
+  const [gateAvailable, setGateAvailable] = useState<boolean>(true);
   const [gateUsername, setGateUsername] = useState('');
   const [gatePassword, setGatePassword] = useState('');
   const [gateSubmitting, setGateSubmitting] = useState(false);
@@ -120,12 +120,46 @@ export function AdminPanel({
     let cancelled = false;
     async function checkGate() {
       setGateStatusLoading(true);
+      setGateError('');
       try {
         const res = await fetch('/api/admin-gate/status');
-        if (res.ok) {
-          const data = (await res.json()) as { configured?: boolean };
-          if (!cancelled) setGateConfigured(Boolean(data.configured));
+        const contentType = res.headers.get('content-type') || '';
+        const isJson = contentType.includes('application/json');
+
+        // Static hosts (Vercel/Netlify/GitHub Pages/Firebase Hosting) don't run server.ts.
+        // Fall back directly to real Firebase Auth (Google Sign-In enforced by Firestore rules).
+        if (res.status === 404 || res.status === 405 || !isJson) {
+          if (!cancelled) {
+            setGateAvailable(false);
+            setGateSessionValid(true);
+          }
+          return;
         }
+
+        if (!res.ok) {
+          if (!cancelled) {
+            setGateAvailable(true);
+            setGateSessionValid(false);
+            setGateError('O servidor de autenticação retornou um erro. Tente novamente.');
+          }
+          return;
+        }
+
+        const data = (await res.json()) as { configured?: boolean };
+        // If ADMIN_USERNAME/ADMIN_PASSWORD aren't set on the server, never show a
+        // public setup screen — go straight to the authorized Google account login.
+        if (!data.configured) {
+          if (!cancelled) {
+            setGateAvailable(false);
+            setGateSessionValid(true);
+          }
+          return;
+        }
+
+        if (!cancelled) {
+          setGateAvailable(true);
+        }
+
         if (gateToken) {
           const sessRes = await fetch('/api/admin-gate/session', {
             headers: { Authorization: `Bearer ${gateToken}` },
@@ -142,8 +176,9 @@ export function AdminPanel({
           setGateSessionValid(false);
         }
       } catch {
-        // Keep gate closed if verification endpoint cannot be reached
+        // Keep gate closed if an existing backend cannot be reached
         if (!cancelled) {
+          setGateAvailable(true);
           setGateSessionValid(false);
           setGateError('Não foi possível contatar o servidor de autenticação.');
         }
@@ -172,18 +207,17 @@ export function AdminPanel({
   }, []);
 
   useEffect(() => {
-    if (gateSessionValid && user && isAdmin) {
+    if ((gateSessionValid || !gateAvailable) && user && isAdmin) {
       void loadOrders();
     }
-  }, [gateSessionValid, user, isAdmin, loadOrders]);
+  }, [gateSessionValid, gateAvailable, user, isAdmin, loadOrders]);
 
   const handleGateSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setGateError('');
     setGateSubmitting(true);
     try {
-      const endpoint = gateConfigured ? '/api/admin-gate/verify' : '/api/admin-gate/setup';
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/admin-gate/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -191,12 +225,20 @@ export function AdminPanel({
           password: gatePassword,
         }),
       });
-      const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setGateError(data.error || 'Não foi possível validar o acesso.');
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+
+      if (res.status === 404 || res.status === 405 || !isJson) {
+        setGateAvailable(false);
+        setGateSessionValid(true);
         return;
       }
-      setGateConfigured(true);
+
+      const data = (await res.json()) as { token?: string; error?: string };
+      if (!res.ok || !data.token) {
+        setGateError(data.error || 'Usuário ou senha incorretos.');
+        return;
+      }
       setGatePassword('');
       setGateSessionValid(true);
       onGateVerified(data.token);
@@ -209,7 +251,7 @@ export function AdminPanel({
 
   const handleFullLogout = async () => {
     onGateReset();
-    setGateSessionValid(false);
+    setGateSessionValid(!gateAvailable);
     setGateUsername('');
     setGatePassword('');
     setOrders([]);
@@ -219,6 +261,9 @@ export function AdminPanel({
       }
     } catch {
       // ignore signOut errors
+    }
+    if (!gateAvailable) {
+      onBackToStore();
     }
   };
 
@@ -271,7 +316,25 @@ export function AdminPanel({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Falha ao autenticar com Google.');
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setErrorMsg(
+          `Este domínio (${window.location.hostname}) ainda não está autorizado no Firebase. Adicione-o em Firebase Console → Authentication → Settings → Authorized domains.`,
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setErrorMsg(
+          'O navegador bloqueou a janela de login do Google. Libere pop-ups para este site e tente novamente.',
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        setErrorMsg('Janela de login fechada antes de concluir.');
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMsg('Erro de conexão ao autenticar com o Google. Verifique sua internet.');
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : 'Falha ao autenticar com Google.');
+      }
     }
   };
 
@@ -379,8 +442,8 @@ export function AdminPanel({
     );
   }
 
-  // Step 1: Server-verified Username & Password Gate
-  if (!gateSessionValid) {
+  // Step 1: Server-verified Username & Password Gate (when Node backend is active)
+  if (gateAvailable && !gateSessionValid) {
     return (
       <main className="min-h-[86vh] pt-28 pb-20 px-6 flex items-center justify-center">
         <form
@@ -391,12 +454,10 @@ export function AdminPanel({
             <KeyRound className="w-5 h-5" />
           </div>
           <h1 className="font-display text-xl font-semibold text-white text-center mb-1.5">
-            {gateConfigured ? 'Acesso restrito' : 'Configuração inicial'}
+            Acesso restrito
           </h1>
           <p className="text-xs text-[#98A2B8] text-center leading-relaxed mb-6">
-            {gateConfigured
-              ? 'Informe seu usuário e senha para continuar.'
-              : 'Defina o usuário e a senha de acesso ao painel. Para maior segurança, prefira uma senha forte.'}
+            Informe seu usuário e senha para continuar.
           </p>
 
           {gateError && (
@@ -429,7 +490,7 @@ export function AdminPanel({
               <input
                 id="admin-pass"
                 type="password"
-                autoComplete={gateConfigured ? 'current-password' : 'new-password'}
+                autoComplete="current-password"
                 required
                 minLength={4}
                 maxLength={128}
@@ -444,11 +505,7 @@ export function AdminPanel({
               disabled={gateSubmitting}
               className="w-full px-5 py-3 rounded-lg bg-[#0050C8] hover:bg-[#2E7CF6] disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer"
             >
-              {gateSubmitting
-                ? 'Verificando...'
-                : gateConfigured
-                  ? 'Entrar'
-                  : 'Salvar e entrar'}
+              {gateSubmitting ? 'Verificando...' : 'Entrar'}
             </button>
           </div>
 

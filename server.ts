@@ -22,26 +22,12 @@ const SESSION_SECRET =
 const TOKEN_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
-const SCRYPT_KEY_LEN = 64;
-
-interface StoredCredential {
-  username: string;
-  salt: string;
-  hash: string;
-}
-
 interface RateLimitEntry {
   attempts: number;
   lockedUntil: number;
 }
 
-// One-time claimed fallback credential kept in server memory only when env vars are unset.
-let claimedCredential: StoredCredential | null = null;
 const failedAttemptsByIp = new Map<string, RateLimitEntry>();
-
-function hashSecret(value: string, saltHex: string): Buffer {
-  return crypto.scryptSync(value, Buffer.from(saltHex, 'hex'), SCRYPT_KEY_LEN);
-}
 
 function getEnvCredential(): { username: string; password: string } | null {
   const username = (process.env.ADMIN_USERNAME || '').trim();
@@ -51,20 +37,13 @@ function getEnvCredential(): { username: string; password: string } | null {
 }
 
 function isGateConfigured(): boolean {
-  return getEnvCredential() !== null || claimedCredential !== null;
+  return getEnvCredential() !== null;
 }
 
 function safeEqualStrings(a: string, b: string): boolean {
   const bufA = crypto.createHash('sha256').update(a).digest();
   const bufB = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(bufA, bufB);
-}
-
-function verifyPasswordHash(password: string, cred: StoredCredential): boolean {
-  const derived = hashSecret(password, cred.salt);
-  const stored = Buffer.from(cred.hash, 'hex');
-  if (derived.length !== stored.length) return false;
-  return crypto.timingSafeEqual(derived, stored);
 }
 
 function signSessionToken(username: string): string {
@@ -175,51 +154,10 @@ app.use('/api', (_req, res, next) => {
 });
 
 app.get('/api/admin-gate/status', (_req: Request, res: Response) => {
+  const configured = isGateConfigured();
   res.json({
-    configured: isGateConfigured(),
-    source: getEnvCredential() ? 'env' : claimedCredential ? 'claimed' : 'unconfigured',
-  });
-});
-
-app.post('/api/admin-gate/setup', (req: Request, res: Response) => {
-  // Never allow overriding configured env vars or an already-claimed credential.
-  if (isGateConfigured()) {
-    res.status(409).json({
-      error: 'A credencial administrativa já foi configurada.',
-    });
-    return;
-  }
-
-  const rawUsername = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-  const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
-
-  if (rawUsername.length < 3 || rawUsername.length > 40 || !/^[a-zA-Z0-9._-]+$/.test(rawUsername)) {
-    res.status(400).json({
-      error: 'Informe um usuário válido (3 a 40 caracteres, sem espaços).',
-    });
-    return;
-  }
-
-  if (rawPassword.length < 4 || rawPassword.length > 128) {
-    res.status(400).json({
-      error: 'A senha deve ter entre 4 e 128 caracteres.',
-    });
-    return;
-  }
-
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = hashSecret(rawPassword, salt).toString('hex');
-  claimedCredential = {
-    username: rawUsername.toLowerCase(),
-    salt,
-    hash,
-  };
-
-  const token = signSessionToken(claimedCredential.username);
-  res.status(201).json({
-    token,
-    username: claimedCredential.username,
-    expiresInMs: TOKEN_TTL_MS,
+    configured,
+    source: configured ? 'env' : 'unconfigured',
   });
 });
 
@@ -234,9 +172,10 @@ app.post('/api/admin-gate/verify', (req: Request, res: Response) => {
     return;
   }
 
-  if (!isGateConfigured()) {
-    res.status(409).json({
-      error: 'Configure o usuário e a senha inicial antes de entrar.',
+  const envCred = getEnvCredential();
+  if (!envCred) {
+    res.status(404).json({
+      error: 'Login adicional por senha não configurado neste servidor.',
     });
     return;
   }
@@ -249,21 +188,10 @@ app.post('/api/admin-gate/verify', (req: Request, res: Response) => {
     return;
   }
 
-  const envCred = getEnvCredential();
-  let matched = false;
-  let verifiedUsername = '';
-
-  if (envCred) {
-    const userOk = safeEqualStrings(rawUsername.toLowerCase(), envCred.username.toLowerCase());
-    const passOk = safeEqualStrings(rawPassword, envCred.password);
-    matched = userOk && passOk;
-    verifiedUsername = envCred.username.toLowerCase();
-  } else if (claimedCredential) {
-    const userOk = safeEqualStrings(rawUsername.toLowerCase(), claimedCredential.username);
-    const passOk = verifyPasswordHash(rawPassword, claimedCredential);
-    matched = userOk && passOk;
-    verifiedUsername = claimedCredential.username;
-  }
+  const userOk = safeEqualStrings(rawUsername.toLowerCase(), envCred.username.toLowerCase());
+  const passOk = safeEqualStrings(rawPassword, envCred.password);
+  const matched = userOk && passOk;
+  const verifiedUsername = envCred.username.toLowerCase();
 
   if (!matched) {
     const status = recordFailedAttempt(ip);
