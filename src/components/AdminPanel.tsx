@@ -269,12 +269,16 @@ export function AdminPanel({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return games;
-    return games.filter(
-      (g) =>
-        g.name.toLowerCase().includes(q) ||
-        (g.code || '').toLowerCase().includes(q) ||
-        CATEGORY_LABELS[g.category].toLowerCase().includes(q),
+    const list = !q
+      ? games
+      : games.filter(
+          (g) =>
+            g.name.toLowerCase().includes(q) ||
+            (g.code || '').toLowerCase().includes(q) ||
+            CATEGORY_LABELS[g.category].toLowerCase().includes(q),
+        );
+    return [...list].sort(
+      (a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)),
     );
   }, [games, search]);
 
@@ -799,8 +803,9 @@ export function AdminPanel({
                         <p className="text-sm font-semibold text-white truncate">{game.name}</p>
                         <p className="text-[11px] text-[#98A2B8] mt-0.5 truncate">
                           {CATEGORY_LABELS[game.category]}
-                          {game.isDemo ? ' · Exemplo' : ''}
+                          {game.isFeatured ? ' · Destaque' : ''}
                           {game.isNewRelease ? ' · Lançamento' : ''}
+                          {game.isDemo ? ' · Exemplo' : ''}
                         </p>
                         <div className="flex items-center justify-between gap-2 mt-2">
                           <span className="font-mono tabular-nums text-sm font-semibold text-white">
@@ -892,8 +897,9 @@ export function AdminPanel({
                                 </p>
                                 <p className="text-xs text-[#98A2B8] mt-0.5">
                                   {game.platform}
-                                  {game.isDemo ? ' · Exemplo' : ''}
+                                  {game.isFeatured ? ' · Destaque' : ''}
                                   {game.isNewRelease ? ' · Lançamento' : ''}
+                                  {game.isDemo ? ' · Exemplo' : ''}
                                 </p>
                               </div>
                             </div>

@@ -87,6 +87,7 @@ service cloud.firestore {
           'platform',
           'releaseYear',
           'isNewRelease',
+          'isFeatured',
           'isDemo',
           'coverImageUrl',
           'discImageUrl',
@@ -107,6 +108,7 @@ service cloud.firestore {
         && data.platform is string && data.platform == 'PlayStation 2'
         && (!('releaseYear' in data) || (data.releaseYear is int && data.releaseYear >= 1999 && data.releaseYear <= 2030))
         && data.isNewRelease is bool
+        && (!('isFeatured' in data) || data.isFeatured is bool)
         && data.isDemo is bool
         && isAllowedImageUrl(data.coverImageUrl)
         && (!('discImageUrl' in data) || data.discImageUrl == '' || isAllowedImageUrl(data.discImageUrl))
@@ -232,6 +234,7 @@ service cloud.firestore {
           'status',
           'releaseYear',
           'isNewRelease',
+          'isFeatured',
           'isDemo',
           'coverImageUrl',
           'discImageUrl',

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, Search, ShoppingCart, X } from 'lucide-react';
+import { Menu, ShoppingCart, X } from 'lucide-react';
 
 export type ActiveRoute = 'store' | 'admin';
 
@@ -7,8 +7,6 @@ interface StoreHeaderProps {
   route: ActiveRoute;
   cartCount: number;
   cartBumpKey: number;
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
   onOpenCart: () => void;
   onNavigateRoute: (route: ActiveRoute, sectionId?: string) => void;
 }
@@ -17,14 +15,11 @@ export function StoreHeader({
   route,
   cartCount,
   cartBumpKey,
-  searchQuery,
-  onSearchChange,
   onOpenCart,
   onNavigateRoute,
 }: StoreHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -84,17 +79,17 @@ export function StoreHeader({
           </button>
           <button
             type="button"
-            onClick={() => handleNav('catalogo')}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 hover:after:w-full after:h-[1px] after:bg-[#2E7CF6] after:transition-all"
-          >
-            Catálogo
-          </button>
-          <button
-            type="button"
             onClick={() => handleNav('lancamentos')}
             className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 hover:after:w-full after:h-[1px] after:bg-[#2E7CF6] after:transition-all"
           >
             Lançamentos
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('catalogo')}
+            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 hover:after:w-full after:h-[1px] after:bg-[#2E7CF6] after:transition-all"
+          >
+            Catálogo
           </button>
           <button
             type="button"
@@ -105,41 +100,8 @@ export function StoreHeader({
           </button>
         </nav>
 
-        {/* Zone 3: Search, Cart, Admin (clean single-line utility cluster) */}
+        {/* Zone 3: Cart & Mobile Menu */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {route === 'store' && (
-            <div className="hidden lg:flex items-center relative">
-              <Search className="w-4 h-4 text-[#98A2B8] absolute left-3 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  onSearchChange(e.target.value);
-                  if (e.target.value.trim().length > 0) {
-                    const cat = document.getElementById('catalogo');
-                    if (cat && window.scrollY < 160) {
-                      cat.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                  }
-                }}
-                placeholder="Buscar jogo..."
-                aria-label="Pesquisar jogos de PlayStation 2"
-                className="w-48 xl:w-56 pl-9 pr-3 py-1.5 rounded-lg bg-[#10141E]/90 border border-[#232A3B] text-xs text-white placeholder:text-[#98A2B8] focus:border-[#2E7CF6] transition-colors outline-none"
-              />
-            </div>
-          )}
-
-          {route === 'store' && (
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Abrir busca"
-              className="lg:hidden w-10 h-10 rounded-lg text-[#C0C8D8] hover:text-white hover:bg-[#10141E] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              {searchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onOpenCart}
@@ -175,31 +137,13 @@ export function StoreHeader({
         </div>
       </div>
 
-      {/* Mobile expandable search */}
-      {searchOpen && route === 'store' && (
-        <div className="lg:hidden px-5 pb-3 pt-1 bg-[#06070B]/95 border-b border-[#232A3B]">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#98A2B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Pesquisar jogos de PS2..."
-              aria-label="Pesquisar jogos de PlayStation 2"
-              className="w-full pl-9 pr-4 py-2.5 rounded-lg bg-[#10141E] border border-[#232A3B] text-sm text-white placeholder:text-[#98A2B8] focus:border-[#2E7CF6] outline-none"
-            />
-          </div>
-        </div>
-      )}
-
       {/* Mobile navigation dropdown */}
       {mobileMenuOpen && (
         <div className="md:hidden bg-[#06070B]/98 border-b border-[#232A3B] px-5 py-4 space-y-1">
           {[
             { id: 'inicio', label: 'Início' },
-            { id: 'catalogo', label: 'Catálogo' },
             { id: 'lancamentos', label: 'Lançamentos' },
+            { id: 'catalogo', label: 'Catálogo' },
             { id: 'contato', label: 'Contato' },
           ].map((item) => (
             <button

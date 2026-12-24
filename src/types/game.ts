@@ -28,6 +28,7 @@ export interface GameProduct {
   platform: 'PlayStation 2';
   releaseYear?: number;
   isNewRelease: boolean;
+  isFeatured: boolean;
   isDemo: boolean;
   coverImageUrl: string;
   discImageUrl?: string;
@@ -49,6 +50,7 @@ export interface GameFormInput {
   status: GameStatus;
   releaseYear?: number;
   isNewRelease: boolean;
+  isFeatured: boolean;
   isDemo: boolean;
   coverImageUrl: string;
   discImageUrl: string;

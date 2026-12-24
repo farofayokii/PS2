@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ArrowRight, MessageCircle, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, MessageCircle, Search, SlidersHorizontal } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogProductCard } from './components/CatalogProductCard';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FloatingSearch } from './components/FloatingSearch';
 import { ProductInspectionModal } from './components/ProductInspectionModal';
 import { StoreHeader, type ActiveRoute } from './components/StoreHeader';
 import { HERO_BANNER_IMAGE, LOCAL_DEMO_GAMES } from './lib/demoData';
@@ -76,6 +77,7 @@ function StorefrontApp() {
   const [cartItems, setCartItems] = useState<CartItem[]>(loadInitialCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartBumpKey, setCartBumpKey] = useState(0);
+  const [showAllReleases, setShowAllReleases] = useState(false);
 
   // Persist cart to localStorage on every update
   useEffect(() => {
@@ -165,28 +167,36 @@ function StorefrontApp() {
     const sorted = [...list];
     const byAvailability = (a: GameProduct, b: GameProduct) =>
       Number(isGameAvailable(b)) - Number(isGameAvailable(a));
+    const byFeatured = (a: GameProduct, b: GameProduct) =>
+      Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
 
     switch (sortBy) {
       case 'preco-asc':
-        sorted.sort((a, b) => byAvailability(a, b) || a.price - b.price);
+        sorted.sort((a, b) => byAvailability(a, b) || byFeatured(a, b) || a.price - b.price);
         break;
       case 'preco-desc':
-        sorted.sort((a, b) => byAvailability(a, b) || b.price - a.price);
+        sorted.sort((a, b) => byAvailability(a, b) || byFeatured(a, b) || b.price - a.price);
         break;
       case 'nome-asc':
-        sorted.sort((a, b) => byAvailability(a, b) || a.name.localeCompare(b.name, 'pt-BR'));
+        sorted.sort(
+          (a, b) =>
+            byAvailability(a, b) || byFeatured(a, b) || a.name.localeCompare(b.name, 'pt-BR'),
+        );
         break;
       case 'lancamentos':
         sorted.sort(
           (a, b) =>
             byAvailability(a, b) ||
+            byFeatured(a, b) ||
             Number(b.isNewRelease) - Number(a.isNewRelease) ||
             (b.releaseYear ?? 0) - (a.releaseYear ?? 0),
         );
         break;
       case 'recentes':
       default:
-        sorted.sort((a, b) => byAvailability(a, b) || b.updatedAtMs - a.updatedAtMs);
+        sorted.sort(
+          (a, b) => byAvailability(a, b) || byFeatured(a, b) || b.updatedAtMs - a.updatedAtMs,
+        );
         break;
     }
     return sorted;
@@ -196,9 +206,18 @@ function StorefrontApp() {
     () =>
       activeGames
         .filter((g) => g.isNewRelease)
-        .sort((a, b) => Number(isGameAvailable(b)) - Number(isGameAvailable(a)))
-        .slice(0, 3),
+        .sort(
+          (a, b) =>
+            Number(isGameAvailable(b)) - Number(isGameAvailable(a)) ||
+            Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)) ||
+            b.updatedAtMs - a.updatedAtMs,
+        ),
     [activeGames],
+  );
+
+  const visibleReleases = useMemo(
+    () => (showAllReleases ? releaseGames : releaseGames.slice(0, 3)),
+    [releaseGames, showAllReleases],
   );
 
   const cartCount = useMemo(
@@ -271,8 +290,6 @@ function StorefrontApp() {
         route={route}
         cartCount={cartCount}
         cartBumpKey={cartBumpKey}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
         onOpenCart={() => setCartOpen(true)}
         onNavigateRoute={handleNavigateRoute}
       />
@@ -342,7 +359,73 @@ function StorefrontApp() {
             </div>
           </section>
 
-          {/* 2. CATÁLOGO */}
+          {/* 2. LANÇAMENTOS (EM DESTAQUE LOGO ABAIXO DO HERO) */}
+          {releaseGames.length > 0 && (
+            <section
+              id="lancamentos"
+              className="scroll-mt-16 border-y border-[#2E7CF6]/25 bg-[#090D16]"
+            >
+              <div className="max-w-[1320px] mx-auto px-3.5 sm:px-8 py-12 sm:py-16">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6 sm:mb-8">
+                  <div>
+                    <p className="text-[11px] sm:text-xs font-medium tracking-[0.14em] uppercase text-[#2E7CF6] mb-1.5">
+                      Novidades
+                    </p>
+                    <h2 className="font-display text-2xl sm:text-4xl font-semibold text-white tracking-tight">
+                      Lançamentos
+                    </h2>
+                    <p className="text-sm text-[#98A2B8] mt-1.5">
+                      Recém-chegados ao acervo prontos para adicionar ao seu combo.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-7">
+                  {visibleReleases.map((game, idx) => (
+                    <div
+                      key={`release-${game.id}`}
+                      className={!showAllReleases && idx === 2 ? 'hidden lg:block h-full' : 'h-full'}
+                    >
+                      <CatalogProductCard
+                        game={game}
+                        index={idx}
+                        onInspect={setInspectedGame}
+                        onAddToCart={handleAddToCart}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {releaseGames.length > 2 && (
+                  <div
+                    className={`mt-7 sm:mt-9 flex justify-center ${
+                      releaseGames.length === 3 ? 'lg:hidden' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowAllReleases((prev) => !prev)}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg border border-[#2E7CF6]/60 bg-[#0D121C] hover:bg-[#003791]/40 text-sm font-medium text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {showAllReleases ? (
+                        <>
+                          Ver menos
+                          <ChevronUp className="w-4 h-4" />
+                        </>
+                      ) : (
+                        <>
+                          Ver mais
+                          <ChevronDown className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* 3. CATÁLOGO */}
           <section
             id="catalogo"
             className="scroll-mt-16 max-w-[1320px] mx-auto px-3.5 sm:px-8 py-14 sm:py-24"
@@ -483,39 +566,6 @@ function StorefrontApp() {
               </div>
             )}
           </section>
-
-          {/* 3. LANÇAMENTOS & DESTAQUES */}
-          {releaseGames.length > 0 && (
-            <section
-              id="lancamentos"
-              className="scroll-mt-16 border-t border-[#232A3B]/80 bg-[#080B12]"
-            >
-              <div className="max-w-[1320px] mx-auto px-3.5 sm:px-8 py-14 sm:py-24">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-10">
-                  <div>
-                    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white tracking-tight mb-2">
-                      Recém-chegados ao acervo
-                    </h2>
-                    <p className="text-sm text-[#98A2B8]">
-                      Edições em destaque selecionadas para visualização imediata em 3D.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-7">
-                  {releaseGames.map((game, idx) => (
-                    <CatalogProductCard
-                      key={`release-${game.id}`}
-                      game={game}
-                      index={idx}
-                      onInspect={setInspectedGame}
-                      onAddToCart={handleAddToCart}
-                    />
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
         </main>
       )}
 
@@ -546,7 +596,7 @@ function StorefrontApp() {
             </a>
           </div>
 
-          <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#98A2B8]">
+          <div className="pt-8 pb-6 sm:pb-2 pr-16 sm:pr-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#98A2B8]">
             <p>© {new Date().getFullYear()} [OSG] Old School Games. Todos os direitos reservados.</p>
             <div className="flex items-center gap-6">
               <button
@@ -568,6 +618,17 @@ function StorefrontApp() {
           </div>
         </div>
       </footer>
+
+      {/* Floating bottom-right search button with live suggestions */}
+      {route === 'store' && (
+        <FloatingSearch
+          games={activeGames}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onInspectGame={setInspectedGame}
+          onViewAllResults={() => handleNavigateRoute('store', 'catalogo')}
+        />
+      )}
 
       {/* 3D Product Inspection Modal (Three.js DVD Case + Disc 360°) */}
       <ProductInspectionModal

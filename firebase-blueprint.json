@@ -77,6 +77,10 @@
           "type": "boolean",
           "description": "Marks item to be highlighted in the Releases section."
         },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Pins this game to the top of catalog and release listings."
+        },
         "isDemo": {
           "type": "boolean",
           "description": "Identifies removable demonstration catalog records."

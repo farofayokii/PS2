@@ -35,7 +35,9 @@ export function CatalogProductCard({
 
   return (
     <article
-      className="flex flex-col h-full rounded-xl border border-[#232A3B]/85 bg-[#0C1018] overflow-hidden transition-colors duration-200 hover:border-[#2E7CF6]/55"
+      className={`flex flex-col h-full rounded-xl border bg-[#0C1018] overflow-hidden transition-colors duration-200 hover:border-[#2E7CF6]/70 ${
+        game.isFeatured ? 'border-[#2E7CF6]/55' : 'border-[#232A3B]/85'
+      }`}
       style={{ animationDelay: `${Math.min(index * 40, 200)}ms` }}
     >
       {/* Static Lightweight Front Cover Image */}
@@ -87,8 +89,12 @@ export function CatalogProductCard({
             <span className="hidden sm:inline">{game.platform} · </span>
             {CATEGORY_LABELS[game.category]}
           </span>
-          {game.isDemo && (
-            <span className="hidden sm:inline text-[#C0C8D8] shrink-0">Exemplo</span>
+          {game.isFeatured ? (
+            <span className="text-[#2E7CF6] font-medium shrink-0">Destaque</span>
+          ) : (
+            game.isDemo && (
+              <span className="hidden sm:inline text-[#C0C8D8] shrink-0">Exemplo</span>
+            )
           )}
         </div>
 

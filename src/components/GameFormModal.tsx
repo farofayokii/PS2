@@ -32,6 +32,7 @@ function buildInitialState(game: GameProduct | null): GameFormInput {
       stock: game.stock,
       status: game.status,
       isNewRelease: game.isNewRelease,
+      isFeatured: Boolean(game.isFeatured),
       isDemo: game.isDemo,
       coverImageUrl: game.coverImageUrl,
       discImageUrl: game.discImageUrl ?? '',
@@ -48,6 +49,7 @@ function buildInitialState(game: GameProduct | null): GameFormInput {
     stock: 1,
     status: 'disponivel',
     isNewRelease: false,
+    isFeatured: false,
     isDemo: false,
     coverImageUrl: '',
     discImageUrl: '',
@@ -310,6 +312,15 @@ export function GameFormModal({ open, editingGame, onClose, onSubmit }: GameForm
             </div>
 
             <div className="md:col-span-2 flex flex-wrap items-center gap-x-6 gap-y-3 pt-1">
+              <label className="flex items-center gap-2.5 text-xs text-[#E8ECF4] font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.isFeatured}
+                  onChange={(e) => setForm((p) => ({ ...p, isFeatured: e.target.checked }))}
+                  className="w-4 h-4 accent-[#0050C8] rounded"
+                />
+                Destaque (fixar no topo da lista)
+              </label>
               <label className="flex items-center gap-2.5 text-xs text-[#C0C8D8] cursor-pointer">
                 <input
                   type="checkbox"
@@ -317,7 +328,7 @@ export function GameFormModal({ open, editingGame, onClose, onSubmit }: GameForm
                   onChange={(e) => setForm((p) => ({ ...p, isNewRelease: e.target.checked }))}
                   className="w-4 h-4 accent-[#0050C8] rounded"
                 />
-                Destacar em Lançamentos
+                Exibir em Lançamentos
               </label>
               <label className="flex items-center gap-2.5 text-xs text-[#C0C8D8] cursor-pointer">
                 <input
